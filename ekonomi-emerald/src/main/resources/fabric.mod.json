@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "ekonomiemerald",
+  "version": "${version}",
+  "name": "Ekonomi Emerald",
+  "description": "Sistem ekonomi dengan mata uang Emerald: HUD, bank, bayar pemain, dan toko.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["id.ekonomiemerald.EkonomiMod"],
+    "client": ["id.ekonomiemerald.client.EkonomiClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=1.21 <=1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
