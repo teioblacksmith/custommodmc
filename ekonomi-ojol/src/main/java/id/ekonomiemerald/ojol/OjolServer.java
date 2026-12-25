@@ -6,6 +6,7 @@ import id.ekonomiemerald.net.OjolStatusPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -24,9 +25,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -37,10 +40,40 @@ public final class OjolServer {
     private static final String[] NAMA = {"Budi", "Siti", "Agus", "Dewi", "Joko", "Rina", "Bayu", "Putri", "Andi", "Sari"};
     private static final double RADIUS_TUJUAN = 8.0;
 
+    /** Model Easy NPC (lengan lebar atau ramping) beserta skin bawaannya. */
+    private record Rupa(String model, String skin) {}
+
+    private static final Rupa[] RUPA = daftarRupa();
+    private static int rupaTerakhir;
+
+    private static Rupa[] daftarRupa() {
+        List<Rupa> daftar = new ArrayList<>();
+        for (String skin : new String[] {"STEVE", "ALEX", "ARI", "EFE", "KAI", "MAKENA", "NOOR", "SUNNY", "ZURI"}) {
+            daftar.add(new Rupa("humanoid", skin));
+            daftar.add(new Rupa("humanoid_slim", skin));
+        }
+        for (String skin : new String[] {"JAYJASONBO", "PROFESSOR_01", "SECURITY_01", "FARMER_01"}) {
+            daftar.add(new Rupa("humanoid", skin));
+        }
+        for (String skin : new String[] {"KAWORRU", "BLACKSMITH_01"}) {
+            daftar.add(new Rupa("humanoid_slim", skin));
+        }
+        return daftar.toArray(new Rupa[0]);
+    }
+
+    /** Acak, tapi tidak pernah sama dengan penumpang sebelumnya. */
+    private static Rupa rupaBaru(RandomSource acak) {
+        int pilih = acak.nextInt(RUPA.length - 1);
+        if (pilih >= rupaTerakhir) pilih++;
+        rupaTerakhir = pilih;
+        return RUPA[pilih];
+    }
+
     private static final class Order {
         int tahap = OjolStatusPayload.MEMINDAI;
         int sisa;
         String nama = "";
+        Rupa rupa;
         int jemputX, jemputY, jemputZ;
         int tujuanX, tujuanY, tujuanZ;
         UUID npc;
@@ -205,6 +238,7 @@ public final class OjolServer {
         o.tujuanY = p.getBlockY();
         o.tujuanZ = tujuan.getZ();
         o.nama = NAMA[acak.nextInt(NAMA.length)];
+        o.rupa = rupaBaru(acak);
         o.tahap = OjolStatusPayload.TAWARAN;
         o.sisa = 600; // 30 detik untuk menjawab
         o.diklik = false;
@@ -304,12 +338,18 @@ public final class OjolServer {
             o.jemputZ = baru.getZ();
             return;
         }
-        ResourceLocation id = ResourceLocation.parse("easy_npc:humanoid");
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("easy_npc", o.rupa.model());
         EntityType<?> jenis = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
         if (jenis == null) jenis = EntityType.VILLAGER;
         Entity npc = jenis.create(level);
         if (npc == null) return;
         npc.moveTo(tempat.getX() + 0.5, tempat.getY(), tempat.getZ() + 0.5, 0.0F, 0.0F);
+        if (jenis != EntityType.VILLAGER) {
+            // Easy NPC menyimpan pilihan skin di tag "VariantType".
+            CompoundTag data = npc.saveWithoutId(new CompoundTag());
+            data.putString("VariantType", o.rupa.skin());
+            npc.load(data);
+        }
         npc.setCustomName(Component.literal(o.nama + " (Penumpang)"));
         npc.setCustomNameVisible(true);
         npc.setInvulnerable(true);

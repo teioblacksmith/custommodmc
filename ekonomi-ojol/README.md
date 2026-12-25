@@ -1,4 +1,4 @@
-# Ekonomi Emerald + Ojol (NeoForge 1.21.1, v2.0.0)
+# Ekonomi Emerald + Ojol (NeoForge 1.21.1, v2.1.0)
 
 Butuh: NeoForge 21.1.229 ke atas, Mobile Networks 4.5.1 NeoForge (dan Simple Voice Chat).
 Opsional: Immersive Vehicles 24.0.0 + content pack, Easy NPC (tanpa itu penumpang berupa villager).
@@ -10,7 +10,7 @@ Hapus jar ekonomi-emerald versi Fabric dari folder mods.
 3. Buka `.github/workflows/build.yml`, klik ikon pensil, ganti semua `ekonomi-emerald` menjadi
    `ekonomi-ojol`, lalu Commit changes.
 4. Tab Actions > tunggu centang hijau > unduh di bagian Artifacts > Extract.
-5. Masukkan `ekonomi-ojol-2.0.0.jar` ke folder mods.
+5. Masukkan `ekonomi-ojol-2.1.0.jar` ke folder mods, dan hapus jar 2.0.0.
 
 Kalau silang merah: klik build-nya, buka langkah yang merah, salin baris yang ada tulisan `error`.
 
@@ -19,6 +19,8 @@ Kalau silang merah: klik build-nya, buka langkah yang merah, salin baris yang ad
 - Penumpang: tekan Pesan Ojol, tunggu sampai driver sampai.
 - Pengemudi: Mulai Cari Order > Terima > ikuti panah dan tiang cahaya > klik kanan penumpang >
   naik kendaraan di dekatnya > antar > berhenti di tujuan. Upah 5-15 emerald.
+- Skin penumpang acak (skin bawaan Easy NPC).
+- Kalau duduknya masih kurang pas: `/ojol duduk -0.6` (makin kecil angkanya makin rendah, bawaan -0.4).
 - Kendaraan harus punya kursi penumpang kosong (selain kursi kemudi).
 
 ## Perintah ekonomi

@@ -1,7 +1,9 @@
 package id.ekonomiemerald;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import id.ekonomiemerald.ojol.TinggiDuduk;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -41,6 +43,16 @@ public final class Perintah {
                                         EntityArgument.getPlayer(c, "pemain"),
                                         IntegerArgumentType.getInteger(c, "jumlah"))))));
 
+        // Mengatur tinggi duduk penumpang ojol; makin kecil angkanya makin rendah.
+        dispatcher.register(Commands.literal("ojol")
+                .then(Commands.literal("duduk")
+                        .executes(c -> infoDuduk(c.getSource()))
+                        .then(Commands.argument("tinggi", DoubleArgumentType.doubleArg(-1.5, 0.5))
+                                .executes(c -> {
+                                    TinggiDuduk.atur(DoubleArgumentType.getDouble(c, "tinggi"));
+                                    return infoDuduk(c.getSource());
+                                }))));
+
         dispatcher.register(Commands.literal("toko")
                 .executes(c -> {
                     TokoMenu.buka(c.getSource().getPlayerOrException());
@@ -54,6 +66,12 @@ public final class Perintah {
                                     "Toko dimuat ulang: " + TokoConfig.daftar().size() + " barang."), true);
                             return 1;
                         })));
+    }
+
+    private static int infoDuduk(CommandSourceStack sumber) {
+        sumber.sendSuccess(() -> Component.literal("Tinggi duduk penumpang: " + TinggiDuduk.nilai()
+                + " (bawaan " + TinggiDuduk.BAWAAN + ")"), false);
+        return 1;
     }
 
     private static int saldo(ServerPlayer p) {
