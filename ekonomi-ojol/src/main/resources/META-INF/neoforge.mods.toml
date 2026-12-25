@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="ekonomiemerald"
+version="${version}"
+displayName="Ekonomi Emerald + Ojol"
+description='''Ekonomi emerald (HUD, bank, bayar, toko) dan aplikasi Ojol di HP Mobile Networks.'''
+
+[[mixins]]
+config="ekonomiemerald.mixins.json"
+
+[[dependencies.ekonomiemerald]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.229,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.ekonomiemerald]]
+modId="mobilenetworks"
+type="required"
+versionRange="[4.5.1,4.6)"
+ordering="AFTER"
+side="BOTH"
