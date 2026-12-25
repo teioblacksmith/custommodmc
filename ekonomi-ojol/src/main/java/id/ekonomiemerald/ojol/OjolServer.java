@@ -14,18 +14,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -41,10 +43,15 @@ public final class OjolServer {
     private static final double RADIUS_TUJUAN = 8.0;
 
     /** Model Easy NPC (lengan lebar atau ramping) beserta skin bawaannya. */
-    private record Rupa(String model, String skin) {}
+    private record Rupa(String model, String skin, UUID pemain, String namaPemain) {
+        Rupa(String model, String skin) {
+            this(model, skin, null, null);
+        }
+    }
 
     private static final Rupa[] RUPA = daftarRupa();
     private static int rupaTerakhir;
+    private static UUID pemainTerakhir;
 
     private static Rupa[] daftarRupa() {
         List<Rupa> daftar = new ArrayList<>();
@@ -63,6 +70,17 @@ public final class OjolServer {
 
     /** Acak, tapi tidak pernah sama dengan penumpang sebelumnya. */
     private static Rupa rupaBaru(RandomSource acak) {
+        List<SkinPemain.Skin> pemain = SkinPemain.siap();
+        if (!pemain.isEmpty()) {
+            int i = acak.nextInt(pemain.size());
+            if (pemain.get(i).id().equals(pemainTerakhir)) i = (i + 1) % pemain.size();
+            SkinPemain.Skin s = pemain.get(i);
+            pemainTerakhir = s.id();
+            return s.ramping()
+                    ? new Rupa("humanoid_slim", "ALEX", s.id(), s.nama())
+                    : new Rupa("humanoid", "STEVE", s.id(), s.nama());
+        }
+        // Tidak ada skin pemain (misalnya sedang offline): pakai skin bawaan.
         int pilih = acak.nextInt(RUPA.length - 1);
         if (pilih >= rupaTerakhir) pilih++;
         rupaTerakhir = pilih;
@@ -74,6 +92,9 @@ public final class OjolServer {
         int sisa;
         String nama = "";
         Rupa rupa;
+        Deque<ChunkPos> antrean;
+        BlockPos titik;
+        boolean pernahNaik;
         int jemputX, jemputY, jemputZ;
         int tujuanX, tujuanY, tujuanZ;
         UUID npc;
@@ -89,12 +110,14 @@ public final class OjolServer {
     /** NPC yang sudah diantar, menunggu dihilangkan. */
     private static final class Pergi {
         final ServerLevel level;
-        final BlockPos tempat;
+        final double x, y, z;
         int sisa = 100;
 
-        Pergi(ServerLevel level, BlockPos tempat) {
+        Pergi(ServerLevel level, double x, double y, double z) {
             this.level = level;
-            this.tempat = tempat;
+            this.x = x;
+            this.y = y;
+            this.z = z;
         }
     }
 
@@ -111,6 +134,7 @@ public final class OjolServer {
         PERGI.clear();
         AKTIF.clear();
         UPAH.clear();
+        PetaJalan.lupakan();
     }
 
     public static void berhenti(MinecraftServer server) {
@@ -194,7 +218,7 @@ public final class OjolServer {
             pergi.sisa--;
             // Ulangi pemindahan sekali, karena kendaraan bisa menggeser penumpang saat turun.
             if (npc != null && pergi.sisa == 90) {
-                npc.teleportTo(pergi.tempat.getX() + 0.5, pergi.tempat.getY(), pergi.tempat.getZ() + 0.5);
+                npc.teleportTo(pergi.x, pergi.y, pergi.z);
             }
             if (pergi.sisa <= 0) {
                 if (npc != null) npc.discard();
@@ -227,38 +251,54 @@ public final class OjolServer {
     }
 
     private static void memindai(ServerPlayer p, ServerLevel level, Order o) {
-        if (p.level() != level || --o.sisa > 0) return;
+        if (p.level() != level) return;
+        if (o.antrean == null) {
+            o.antrean = new ArrayDeque<>();
+            ChunkPos pusat = p.chunkPosition();
+            for (int dx = -14; dx <= 14; dx++) {
+                for (int dz = -14; dz <= 14; dz++) {
+                    o.antrean.add(new ChunkPos(pusat.x + dx, pusat.z + dz));
+                }
+            }
+        }
+        for (int i = 0; i < 32 && !o.antrean.isEmpty(); i++) {
+            PetaJalan.pindai(level, o.antrean.poll(), p.getRandom());
+        }
+        if (--o.sisa > 0 || !o.antrean.isEmpty()) return;
+        o.antrean = null;
+
         RandomSource acak = p.getRandom();
-        BlockPos jemput = titikAcak(level, acak, p.getX(), p.getZ(), 60, 140);
-        BlockPos tujuan = titikAcak(level, acak, jemput.getX(), jemput.getZ(), 150, 350);
+        BlockPos jemput = PetaJalan.pilih(true, p.getX(), p.getZ(), p.getBlockY(), 30, 120, 10, acak);
+        if (jemput == null) {
+            gagal(p, "Tidak ada trotoar (smooth stone slab) di sekitar. Dekati jalan lalu coba lagi.");
+            return;
+        }
+        BlockPos tujuan = PetaJalan.pilih(false, jemput.getX() + 0.5, jemput.getZ() + 0.5, jemput.getY(), 80, 250, 25, acak);
+        if (tujuan == null) {
+            gagal(p, "Tidak ada jalan (stone bricks) untuk tujuan. Jelajahi jalannya dulu lalu coba lagi.");
+            return;
+        }
+        o.titik = jemput;
         o.jemputX = jemput.getX();
-        o.jemputY = p.getBlockY();
+        o.jemputY = jemput.getY() + 1;
         o.jemputZ = jemput.getZ();
         o.tujuanX = tujuan.getX();
-        o.tujuanY = p.getBlockY();
+        o.tujuanY = tujuan.getY() + 1;
         o.tujuanZ = tujuan.getZ();
         o.nama = NAMA[acak.nextInt(NAMA.length)];
         o.rupa = rupaBaru(acak);
         o.tahap = OjolStatusPayload.TAWARAN;
         o.sisa = 600; // 30 detik untuk menjawab
         o.diklik = false;
+        o.pernahNaik = false;
         o.npc = null;
         kirim(p);
     }
 
-    /** Titik acak yang bukan laut atau sungai, di dalam world border. */
-    private static BlockPos titikAcak(ServerLevel level, RandomSource acak, double x, double z, int min, int maks) {
-        BlockPos hasil = BlockPos.containing(x + min, 64, z);
-        for (int i = 0; i < 40; i++) {
-            double sudut = acak.nextDouble() * Math.PI * 2;
-            double jarak = min + acak.nextDouble() * (maks - min);
-            BlockPos calon = BlockPos.containing(x + Math.cos(sudut) * jarak, 64, z + Math.sin(sudut) * jarak);
-            if (!level.getWorldBorder().isWithinBounds(calon)) continue;
-            hasil = calon;
-            var bioma = level.getBiome(calon);
-            if (!bioma.is(BiomeTags.IS_OCEAN) && !bioma.is(BiomeTags.IS_RIVER)) break;
-        }
-        return hasil;
+    private static void gagal(ServerPlayer p, String alasan) {
+        ORDER.remove(p.getUUID());
+        pesan(p, alasan);
+        kirim(p);
     }
 
     /** Tempat berdiri terdekat yang tingginya paling mirip acuanY (supaya tidak di atap). */
@@ -283,7 +323,7 @@ public final class OjolServer {
         return terbaik;
     }
 
-    private static boolean kosong(ServerLevel level, BlockPos pos) {
+    static boolean kosong(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return state.getFluidState().isEmpty() && state.getCollisionShape(level, pos).isEmpty();
     }
@@ -320,6 +360,7 @@ public final class OjolServer {
             return;
         }
         o.duduk = duduk;
+        o.pernahNaik = true;
         o.tahap = OjolStatusPayload.ANTAR;
         o.diam = 0;
         o.hilang = 0;
@@ -330,24 +371,46 @@ public final class OjolServer {
     }
 
     private static void munculkan(ServerPlayer p, ServerLevel level, Order o) {
-        BlockPos tempat = pijakan(level, o.jemputX, o.jemputZ, p.getBlockY());
-        if (tempat == null) {
-            // Tidak ada daratan: geser titik jemput.
-            BlockPos baru = titikAcak(level, p.getRandom(), o.jemputX, o.jemputZ, 16, 40);
-            o.jemputX = baru.getX();
-            o.jemputZ = baru.getZ();
-            return;
+        double px, py, pz;
+        if (!o.pernahNaik) {
+            if (!PetaJalan.cocok(level, o.titik, PetaJalan.TROTOAR)) {
+                // Peta berubah sejak dipindai.
+                o.tahap = OjolStatusPayload.MEMINDAI;
+                o.sisa = 60;
+                o.diklik = false;
+                o.npc = null;
+                pesan(p, "Titik jemput berubah, mencari order lain...");
+                return;
+            }
+            px = o.titik.getX() + 0.5;
+            py = PetaJalan.permukaan(level, o.titik);
+            pz = o.titik.getZ() + 0.5;
+        } else {
+            // Penumpang pernah naik lalu hilang di tengah jalan: munculkan di dekat posisi terakhirnya.
+            BlockPos kaki = pijakan(level, o.jemputX, o.jemputZ, o.jemputY);
+            if (kaki == null) return;
+            px = kaki.getX() + 0.5;
+            py = PetaJalan.permukaan(level, kaki.below());
+            pz = kaki.getZ() + 0.5;
         }
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("easy_npc", o.rupa.model());
         EntityType<?> jenis = BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
         if (jenis == null) jenis = EntityType.VILLAGER;
         Entity npc = jenis.create(level);
         if (npc == null) return;
-        npc.moveTo(tempat.getX() + 0.5, tempat.getY(), tempat.getZ() + 0.5, 0.0F, 0.0F);
+        npc.moveTo(px, py, pz, 0.0F, 0.0F);
         if (jenis != EntityType.VILLAGER) {
             // Easy NPC menyimpan pilihan skin di tag "VariantType".
             CompoundTag data = npc.saveWithoutId(new CompoundTag());
             data.putString("VariantType", o.rupa.skin());
+            if (o.rupa.pemain() != null) {
+                CompoundTag skin = new CompoundTag();
+                skin.putString("Type", "PLAYER_SKIN");
+                skin.putString("Name", o.rupa.namaPemain());
+                skin.putUUID("UUID", o.rupa.pemain());
+                skin.putLong("Timestamp", System.currentTimeMillis());
+                data.put("SkinData", skin);
+            }
             npc.load(data);
         }
         npc.setCustomName(Component.literal(o.nama + " (Penumpang)"));
@@ -362,7 +425,6 @@ public final class OjolServer {
         AKTIF.add(npc.getUUID());
         if (level.addFreshEntity(npc)) {
             o.npc = npc.getUUID();
-            o.jemputY = tempat.getY();
             o.hilang = 0;
         } else {
             AKTIF.remove(npc.getUUID());
@@ -407,10 +469,16 @@ public final class OjolServer {
 
     private static void selesai(ServerPlayer p, ServerLevel level, Order o, Entity npc) {
         Kendaraan.turunkan(o.duduk, npc);
-        BlockPos turun = pijakan(level, npc.getBlockX() + 3, npc.getBlockZ(), npc.getBlockY());
-        if (turun == null) turun = npc.blockPosition();
-        npc.teleportTo(turun.getX() + 0.5, turun.getY(), turun.getZ() + 0.5);
-        PERGI.put(npc.getUUID(), new Pergi(level, turun));
+        BlockPos lantai = trotoarDekat(level, npc.blockPosition());
+        if (lantai == null) {
+            BlockPos kaki = pijakan(level, npc.getBlockX() + 3, npc.getBlockZ(), npc.getBlockY());
+            if (kaki != null) lantai = kaki.below();
+        }
+        double x = lantai == null ? npc.getX() : lantai.getX() + 0.5;
+        double y = lantai == null ? npc.getY() : PetaJalan.permukaan(level, lantai);
+        double z = lantai == null ? npc.getZ() : lantai.getZ() + 0.5;
+        npc.teleportTo(x, y, z);
+        PERGI.put(npc.getUUID(), new Pergi(level, x, y, z));
 
         int upah = upahAcak(p.getRandom());
         Dompet.beri(p, Items.EMERALD, upah);
@@ -419,6 +487,17 @@ public final class OjolServer {
         pesan(p, o.nama + ": Makasih ya, Bang! Order selesai, kamu dapat " + upah + " emerald.");
         p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.2F);
         kirim(p);
+    }
+
+    private static BlockPos trotoarDekat(ServerLevel level, BlockPos pusat) {
+        BlockPos terbaik = null;
+        for (BlockPos pos : BlockPos.betweenClosed(pusat.offset(-6, -3, -6), pusat.offset(6, 2, 6))) {
+            if (PetaJalan.cocok(level, pos, PetaJalan.TROTOAR)
+                    && (terbaik == null || pos.distSqr(pusat) < terbaik.distSqr(pusat))) {
+                terbaik = pos.immutable();
+            }
+        }
+        return terbaik;
     }
 
     /** 5..15 emerald. Bobot 11 untuk 5, turun satu per angka sampai 1 untuk 15. */
@@ -438,7 +517,7 @@ public final class OjolServer {
         int x = antar ? o.tujuanX : o.jemputX;
         int z = antar ? o.tujuanZ : o.jemputZ;
         if (jarakDatar(p.getX(), p.getZ(), x, z) > 160) return;
-        int y = antar ? p.getBlockY() : o.jemputY;
+        int y = antar ? o.tujuanY : o.jemputY;
         for (int i = 2; i < 16; i++) {
             level.sendParticles(p, ParticleTypes.END_ROD, true, x + 0.5, y + i, z + 0.5, 1, 0.0, 0.0, 0.0, 0.0);
         }

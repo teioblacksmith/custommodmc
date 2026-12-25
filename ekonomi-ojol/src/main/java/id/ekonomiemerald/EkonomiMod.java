@@ -6,6 +6,7 @@ import id.ekonomiemerald.net.BankPayload;
 import id.ekonomiemerald.net.OjolAksiPayload;
 import id.ekonomiemerald.net.OjolStatusPayload;
 import id.ekonomiemerald.ojol.OjolServer;
+import id.ekonomiemerald.ojol.SkinPemain;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -42,6 +43,7 @@ public class EkonomiMod {
         NeoForge.EVENT_BUS.addListener((ServerStartingEvent e) -> {
             TokoConfig.muat();
             OjolServer.reset();
+            SkinPemain.muat();
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> OjolServer.berhenti(e.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {

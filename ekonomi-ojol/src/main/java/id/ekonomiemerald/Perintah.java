@@ -3,6 +3,8 @@ package id.ekonomiemerald;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import id.ekonomiemerald.ojol.SkinPemain;
 import id.ekonomiemerald.ojol.TinggiDuduk;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -53,6 +55,20 @@ public final class Perintah {
                                     return infoDuduk(c.getSource());
                                 }))));
 
+        dispatcher.register(Commands.literal("ojol")
+                .then(Commands.literal("skin")
+                        .executes(c -> daftarSkin(c.getSource()))
+                        .then(Commands.literal("muatulang")
+                                .executes(c -> {
+                                    SkinPemain.muat();
+                                    c.getSource().sendSuccess(() -> Component.literal("Memuat ulang skin..."), false);
+                                    return 1;
+                                }))
+                        .then(Commands.literal("tambah")
+                                .then(Commands.argument("username", StringArgumentType.word())
+                                        .executes(c -> tambahSkin(c.getSource(),
+                                                StringArgumentType.getString(c, "username")))))));
+
         dispatcher.register(Commands.literal("toko")
                 .executes(c -> {
                     TokoMenu.buka(c.getSource().getPlayerOrException());
@@ -66,6 +82,22 @@ public final class Perintah {
                                     "Toko dimuat ulang: " + TokoConfig.daftar().size() + " barang."), true);
                             return 1;
                         })));
+    }
+
+    private static int daftarSkin(CommandSourceStack sumber) {
+        var skin = SkinPemain.siap();
+        String nama = String.join(", ", skin.stream().map(SkinPemain.Skin::nama).toList());
+        sumber.sendSuccess(() -> Component.literal("Skin pemain siap (" + skin.size() + "): " + nama), false);
+        return 1;
+    }
+
+    private static int tambahSkin(CommandSourceStack sumber, String username) {
+        sumber.sendSuccess(() -> Component.literal("Mencari skin " + username + "..."), false);
+        SkinPemain.tambah(username, hasil -> sumber.getServer().execute(() -> sumber.sendSuccess(
+                () -> Component.literal(hasil == null
+                        ? "Skin " + username + " tidak bisa diambil. Cek ejaan username dan internet."
+                        : "Skin " + hasil.nama() + " ditambahkan."), false)));
+        return 1;
     }
 
     private static int infoDuduk(CommandSourceStack sumber) {
