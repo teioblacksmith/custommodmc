@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "id.ekonomiemerald.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["KursiMtsMixin"],
+  "mixins": ["KursiMtsMixin", "KursiLepasMixin"],
   "client": ["PhoneScreenMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -25,7 +25,7 @@ public final class OjolKlien {
     private OjolKlien() {}
 
     private static OjolStatusPayload kosong() {
-        return new OjolStatusPayload(OjolStatusPayload.KOSONG, "", 0, 0, 0, 0, false, 0);
+        return new OjolStatusPayload(OjolStatusPayload.KOSONG, "", 0, 0, 0, 0, false, 0, 0, 0, 0, 0);
     }
 
     public static void reset() {

@@ -28,16 +28,19 @@ public final class HudOjol {
         if (arah) teks += " - " + (int) Math.hypot(dx, dz) + " m";
 
         int cx = g.guiWidth() / 2;
-        int lebar = mc.font.width(teks) / 2 + 6;
-        g.fill(cx - lebar, 4, cx + lebar, 17, 0xC000A513);
-        g.drawCenteredString(mc.font, teks, cx, 7, 0xFFFFFFFF);
+        int lebar = mc.font.width(teks) + 30;
+        int x = cx - lebar / 2;
+        OjolGambar.tumpul(g, x - 2, 2, lebar + 4, 22, 0xFF0E3A1A);
+        OjolGambar.tumpul(g, x, 4, lebar, 18, 0xFF2EAD4B);
+        AplikasiOjol.gambarIkon(g, x + 4, 5, 16);
+        g.drawString(mc.font, teks, x + 24, 9, 0xFFFFFFFF);
         if (!arah) return;
 
         // 0 derajat = lurus ke depan, positif = belok kanan.
         float tujuan = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float relatif = Mth.wrapDegrees(tujuan - mc.gameRenderer.getMainCamera().getYRot());
         g.pose().pushPose();
-        g.pose().translate(cx, 31.0F, 0.0F);
+        g.pose().translate(cx, 37.0F, 0.0F);
         g.pose().mulPose(Axis.ZP.rotationDegrees(relatif));
         for (int i = 0; i < 8; i++) {
             g.fill(-i - 1, -10 + i, i + 1, -9 + i, 0xFFFFD83D);

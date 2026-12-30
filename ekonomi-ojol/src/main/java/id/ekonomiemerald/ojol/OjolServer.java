@@ -97,6 +97,7 @@ public final class OjolServer {
         boolean pernahNaik;
         int jemputX, jemputY, jemputZ;
         int tujuanX, tujuanY, tujuanZ;
+        int asalX, asalZ;
         UUID npc;
         boolean diklik;
         Kendaraan.Duduk duduk;
@@ -282,6 +283,8 @@ public final class OjolServer {
         o.jemputX = jemput.getX();
         o.jemputY = jemput.getY() + 1;
         o.jemputZ = jemput.getZ();
+        o.asalX = o.jemputX;
+        o.asalZ = o.jemputZ;
         o.tujuanX = tujuan.getX();
         o.tujuanY = tujuan.getY() + 1;
         o.tujuanZ = tujuan.getZ();
@@ -527,14 +530,14 @@ public final class OjolServer {
         Order o = ORDER.get(p.getUUID());
         int upah = UPAH.getOrDefault(p.getUUID(), 0);
         if (o == null) {
-            PacketDistributor.sendToPlayer(p, new OjolStatusPayload(OjolStatusPayload.KOSONG, "", 0, 0, 0, 0, false, upah));
+            PacketDistributor.sendToPlayer(p, new OjolStatusPayload(OjolStatusPayload.KOSONG, "", 0, 0, 0, 0, false, upah, 0, 0, 0, 0));
             return;
         }
         boolean antar = o.tahap == OjolStatusPayload.ANTAR;
         int jarakAntar = (int) jarakDatar(o.jemputX, o.jemputZ, o.tujuanX, o.tujuanZ);
         PacketDistributor.sendToPlayer(p, new OjolStatusPayload(o.tahap, o.nama,
                 antar ? o.tujuanX : o.jemputX, antar ? o.tujuanY : o.jemputY, antar ? o.tujuanZ : o.jemputZ,
-                jarakAntar, o.diklik, upah));
+                jarakAntar, o.diklik, upah, o.asalX, o.asalZ, o.tujuanX, o.tujuanZ));
     }
 
     private static double jarakDatar(double x1, double z1, double x2, double z2) {
